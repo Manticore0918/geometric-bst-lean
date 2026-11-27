@@ -21,7 +21,7 @@
   citecolor=green!45!black,
   urlcolor=blue!65!black,
   pdftitle={Mechanized Geometry of Binary Search Trees in Lean 4},
-  pdfauthor={Manticore0918}
+  pdfauthor={}
 }
 
 \newtheorem{theorem}{Theorem}[section]
@@ -36,15 +36,16 @@
 \newcommand{\ldot}{.\penalty0\relax}
 \DeclareRobustCommand{\lean}[1]{{\ttfamily\small\renewcommand{\_}{\textunderscore\penalty0\relax}#1}}
 \newcommand{\GeoOPT}{\mathsf{GeoOPT}}
-\newcommand{\CompOPT}{\mathsf{computableGeoOPT}}
+\newcommand{\CompOPT}{\mathsf{computableGeoOpt}}
 \newcommand{\Greedy}{\mathsf{GreedyCost}}
 \newcommand{\Grid}{\mathsf{Grid}}
 \newcommand{\BoxCl}{\square}
 
 \title{\bfseries\Large Mechanized Geometry of Binary Search Trees:\\[4pt]
-\large Operational Equivalence, Steiner-Free Localization, Wilber Bounds,\\
+\large Operational Trace Soundness, Steiner-Free Localization, Alternation Bounds,\\
 and Certified Online Separations in Lean~4}
 
+% Note: For double-blind conference submission, replace the repository URL below with an anonymized artifact link.
 \author{Mechanized Formalization in Lean~4 (\texttt{v4.36.0} / \texttt{Mathlib})\\[3pt]
 \small Artifact Repository: \url{https://github.com/Manticore0918/geometric-bst-lean}}
 \date{November 2026}
@@ -54,49 +55,53 @@ and Certified Online Separations in Lean~4}
 
 \begin{abstract}
 \noindent
-Demaine, Harmon, Iacono, Kane, and P\u{a}tra\c{s}cu (SODA 2009) recast the offline execution of Binary Search Trees (BSTs) and Sleator and Tarjan's Dynamic Optimality Conjecture into pure planar combinatorics: valid BST executions correspond to \emph{arborally satisfied} subsets of the space-time grid $\mathbb{N} \times \mathbb{N}$, and the offline optimum corresponds to the minimum cardinality of an arborally satisfied superset ($\GeoOPT$). Despite nearly two decades of theoretical advances, none of the geometric BST framework had previously been formalized in any interactive theorem prover. We present the first machine-checked theory of the Geometry of Binary Search Trees in \textbf{Lean~4} atop \texttt{Mathlib} ($3{,}582$ lines across $8$ core modules, with zero \texttt{sorry}s and zero custom axioms). Across five chapters, we formalize: (1)~planar arboral foundations, hereditary box closure, and key--time dihedral dualities; (2)~a closer-preimage adjacent-column collapse theorem eliminating external Steiner coordinates and rendering unconstrained infinite-plane $\GeoOPT$ constructively computable, alongside universal row-minimality and soundness of Online Geometric Greedy (\emph{GreedyFuture}); (3)~inductive pointer-based BSTs with rotations and Demaine et al.'s operational-to-geometric trace soundness theorem; (4)~2D box-packing, Wilber's split-alternation lower bound, and its tightness on $2$-key alternating sequences ($3k = \GeoOPT = \Greedy$), pinpointing $|\pi_1(X)| = 3$ as the sharp alphabet threshold for online myopia; and (5)~a one-point corner-bridge theorem yielding $O(N)$ bounds on block-decomposable permutations together with an infinite separation on \emph{repetition-free permutations} $\Sigma_k \in S_{4k}$ ($\Greedy(\Sigma_k) = 12k - 3$ vs.\ $\GeoOPT(\Sigma_k) \le 11k - 3$).
+Demaine, Harmon, Iacono, Kane, and P\u{a}tra\c{s}cu (SODA 2009) recast the offline execution of Binary Search Trees (BSTs) and Sleator and Tarjan's Dynamic Optimality Conjecture into planar combinatorics: valid BST executions generate \emph{arborally satisfied} subsets of the space-time grid $\mathbb{N} \times \mathbb{N}$, and the offline geometric optimum corresponds to the minimum cardinality of an arborally satisfied superset ($\GeoOPT$). Despite nearly two decades of theoretical advances, none of this geometric BST framework had previously been formalized in any interactive theorem prover. We present the first machine-checked formalization of the Geometry of Binary Search Trees in \textbf{Lean~4} atop \texttt{Mathlib} ($4{,}073$ lines across $8$ core modules in \lean{Essay/}, with zero \texttt{sorry}s and zero custom axioms). Specifically, we formalize: (1)~planar arboral foundations, hereditary 2D box closure, and key--time dihedral dualities; (2)~a closer-preimage adjacent-column collapse theorem eliminating external Steiner coordinates and bridging unconstrained infinite-plane $\GeoOPT$ to an executable finite-grid solver ($\CompOPT$), alongside universal poset row-minimality and soundness of Online Geometric Greedy (\emph{GreedyFuture}); (3)~inductive pointer-based BSTs with left/right rotations and Demaine et al.'s operational-to-geometric trace soundness theorem; (4)~2D box-packing superadditivity, a single-split time-disjoint Wilber alternation bound, and its tightness on $2$-key alternating sequences ($3k = \GeoOPT = \Greedy$), pinpointing $|\pi_1(X)| = 3$ as the sharp alphabet threshold for online myopia; and (5)~a one-point corner-bridge composition theorem yielding $O(N)$ upper bounds on direct-sum permutations together with a machine-certified separation on \emph{repetition-free permutations} $\Sigma_k \in S_{4k}$ ($\Greedy(\Sigma_k) = 12k - 3$ vs.\ $\GeoOPT(\Sigma_k) \le 11k - 3$).
 \end{abstract}
 
-\section*{Introduction and Formalization Overview}
-\addcontentsline{toc}{section}{Introduction and Formalization Overview}
+% ============================================================================
+\section{Introduction and Related Work}
+\label{sec:intro}
 
-Sleator and Tarjan's \emph{Dynamic Optimality Conjecture} (1985)~\cite{SleatorTarjan1985} asks whether there exists an $O(1)$-competitive online binary search tree (BST) algorithm. In a landmark SODA~2009 paper, Demaine, Harmon, Iacono, Kane, and P\u{a}tra\c{s}cu~\cite{DHIKP2009} established an exact correspondence between pointer-based BST executions and \emph{arborally satisfied} point sets in $\mathbb{N} \times \mathbb{N}$. This geometric lens has driven modern breakthroughs on pattern-avoiding access sequences~\cite{Chalermsook2015,Durr2026}, improved $\ge 2$-competitive lower bounds for \emph{GreedyFuture}~\cite{SadehKaplan2023}, and non-trivial $2^{O(\sqrt{\log\log n})}$-competitiveness~\cite{GuoPettie2026}.
+Sleator and Tarjan's \emph{Dynamic Optimality Conjecture} (1985)~\cite{SleatorTarjan1985} asks whether there exists an $O(1)$-competitive online binary search tree (BST) algorithm matching the offline optimal rotation cost on every access sequence. Reasoning directly about pointer rotations, subtrees, and potential functions across arbitrary access sequences is notoriously intricate. In a landmark SODA~2009 paper, Demaine, Harmon, Iacono, Kane, and P\u{a}tra\c{s}cu~\cite{DHIKP2009} translated pointer-based BST executions into \emph{arborally satisfied} point sets in $\mathbb{N} \times \mathbb{N}$, recasting Lucas~\cite{Lucas1988} and Munro's~\cite{Munro2000} offline greedy BST heuristic as an online row-by-row planar operator (\emph{GreedyFuture}). This geometric lens has driven modern breakthroughs on pattern-avoiding access sequences~\cite{Chalermsook2015,Durr2026}, improved $2$-competitive lower bounds for \emph{GreedyFuture}~\cite{SadehKaplan2023}, and non-trivial $2^{O(\sqrt{\log\log n})}$-competitiveness~\cite{GuoPettie2026}.
 
-Informal geometric proofs in the BST literature routinely rely on subtle planar invariants---such as discarding non-active ``Steiner'' coordinates outside $\pi_1(X)\times\pi_2(X)$, transporting subtree non-membership across untouched time intervals, or asserting disjointness of empty witness rectangles. Mechanizing the theory in \textbf{Lean~4} forces every implicit geometric reduction to become an explicit, kernel-checked theorem depending solely on Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+On paper, geometric BST arguments routinely invoke implicit folklore reductions---such as restricting candidate supersets to the finite active grid $\pi_1(X)\times\pi_2(X)$ without proving that external ``Steiner'' coordinates cannot lower cardinality, transporting subtree non-membership across untouched time intervals, or glossing over boundary intersections of empty witness rectangles. Mechanizing the framework in \textbf{Lean~4} turns these implicit steps into explicit, reusable, kernel-checked theorems depending solely on Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), while enabling exact finite-gadget optimality proofs via kernel reflection (\texttt{decide}).
 
-\paragraph{Structure of the Monograph.}
-To preserve a direct $1$-to-$1$ numbering correspondence with our five-chapter dissertation architecture, Sections~1--5 correspond directly to Chapters~1--5 of the formalization. Table~\ref{tab:map} indexes the flagship declarations across all eight Lean~4 modules in \lean{Essay/}.
+\paragraph{Related Formalizations.}
+Interactive theorem provers have a rich history of verifying tree data structures and online algorithms. In Rocq/Coq, Hirai and Yamamoto~\cite{HiraiYamamoto2011} verified rotation balancing bounds for weight-balanced trees. In Isabelle/HOL's Archive of Formal Proofs, Nipkow and Brinkop~\cite{NipkowBrinkop2019} developed a general potential-function framework mechanizing the logarithmic amortized complexity of splay trees and pairing heaps, while Haslbeck and Nipkow~\cite{HaslbeckNipkow2016} formalized Sleator and Tarjan's competitive analysis of Move-To-Front for the 1D list-update problem. Within Lean~4, the \texttt{CSLib} initiative~\cite{CSLib2026} provides infrastructure for verified algorithms and amortized tree analyses. However, all prior formalizations operate in the pointer/tree model; to our knowledge, our library is the first mechanization of Demaine et al.'s planar arboral model, $\GeoOPT$ grid localization, and \emph{GreedyFuture} in any theorem prover.
+
+\paragraph{Paper Organization.}
+Sections~\ref{sec:foundations}--\ref{sec:permutations} present our formalization across eight Lean~4 modules in \lean{Essay/} ($4{,}073$ lines; $4{,}083$ lines including the root umbrella module \lean{Essay.lean}). Table~\ref{tab:map} summarizes the theorem-to-declaration correspondence.
 
 \begin{table}[t!]
 \centering
 \footnotesize
-\renewcommand{\arraystretch}{1.16}
-\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{0.35\textwidth} l >{\raggedright\arraybackslash}X @{}}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{0.36\textwidth} l >{\raggedright\arraybackslash}X @{}}
 \toprule
-\textbf{Chapter \& Result} & \textbf{Module} & \textbf{Verified Lean~4 Declaration} \\
+\textbf{Section \& Result} & \textbf{Module} & \textbf{Verified Lean~4 Declaration} \\
 \midrule
-Ch.~1: Hereditary 2D Box Closure & \lean{ArboralBasic} & \lean{IsArborallySatisfied\ldot filter\_box} \\
-Ch.~1: Key--Time Inversion ($\GeoOPT(X^\top)=\GeoOPT$) & \lean{ArboralBasic} & \lean{geoOpt\_swapSet} \\
-Ch.~1: Time-Window Superadditivity & \lean{ArboralBasic} & \lean{geoOpt\_time\_split} \\
-Ch.~2: Adjacent-Gap Column Collapse & \lean{CoordinateCollapse} & \lean{IsArborallySatisfied\ldot collapseCol} \\
-Ch.~2: Steiner-Free Grid Localization & \lean{CoordinateCollapse} & \lean{exists\_activeGrid\_arboral\_opt} \\
-Ch.~2: Infinite-to-Finite Computability Bridge & \lean{CoordinateCollapse} & \lean{geoOpt\_eq\_computableGeoOpt} \\
-Ch.~2: Universal Row-Minimality of Greedy & \lean{GeometricGreedy} & \lean{greedyRow\_subset\_of\_arborallySatisfied} \\
-Ch.~2: Arboral Soundness of Greedy & \lean{GeometricGreedy} & \lean{IsArborallySatisfied\ldot union\_greedyRow} \\
-Ch.~3: Left/Right Rotation Search Invariance & \lean{TreeModel} & \lean{BST\ldot IsValid\ldot rotLeft}, \lean{BST\ldot IsValid\ldot rotRight} \\
-Ch.~3: Ancestor--Descendant Interval Dichotomy & \lean{TreeModel} & \lean{BST\ldot dichotomy\_lt}, \lean{BST\ldot dichotomy\_gt} \\
-Ch.~3: Operational BST $\Rightarrow$ Arboral Trace & \lean{TreeModel} & \lean{isArborallySatisfied\_bstTrace} \\
-Ch.~3: $\GeoOPT \le$ Dynamic Pointer Cost & \lean{TreeModel} & \lean{geoOpt\_le\_bstExec\_cost} \\
-Ch.~4: Monotone Chain Exact Cost ($2n-1$) & \lean{LowerBounds} & \lean{geoOpt\_monotoneChain} \\
-Ch.~4: $2143$ Monochrome Shared-Pierce Audit & \lean{LowerBounds} & \lean{plusConfig\_same\_sign\_shared\_pierce} \\
-Ch.~4: 2D Box-Packing Superadditivity & \lean{WilberLowerBound} & \lean{geoOpt\_box\_packing} \\
-Ch.~4: Wilber Paired Alternation Bound & \lean{WilberLowerBound} & \lean{wilber\_paired\_alternation\_bound} \\
-Ch.~4: $2$-Key Tightness \& Greedy Optimality ($3k$) & \lean{WilberLowerBound} & \lean{twoKey\_wilber\_and\_greedy\_tight} \\
-Ch.~5: Order-Isomorphism Invariance & \lean{ExtremalSeparations} & \lean{geoOpt\_mapCoord} \\
-Ch.~5: Complete $S_3$ \& $n=4$ Extremal Census & \lean{ExtremalSeparations} & \lean{s3\_permutation\_census}, \lean{n4\_extremal\_benchmarks} \\
-Ch.~5: Periodic $3$-Key Separation ($6k$ vs.\ $5k$) & \lean{ExtremalSeparations} & \lean{periodicV\_exact\_separation} \\
-Ch.~5: One-Point Corner-Bridge Composition & \lean{PermutationTheory} & \lean{arborallySatisfied\_corner\_bridge} \\
-Ch.~5: True Permutation Separation ($12k{-}3$ vs.\ $11k{-}3$) & \lean{PermutationTheory} & \lean{true\_permutation\_separation} \\
+\S\ref{sec:foundations}: Hereditary 2D Box Closure & \lean{ArboralBasic} & \lean{IsArborallySatisfied\ldot filter\_box} \\
+\S\ref{sec:foundations}: Key--Time Inversion ($\GeoOPT(X^\top)=\GeoOPT(X)$) & \lean{ArboralBasic} & \lean{geoOpt\_swapSet} \\
+\S\ref{sec:foundations}: Time-Window Superadditivity & \lean{ArboralBasic} & \lean{geoOpt\_time\_split} \\
+\S\ref{sec:collapse}: Adjacent-Gap Column Collapse & \lean{CoordinateCollapse} & \lean{IsArborallySatisfied\ldot collapseCol} \\
+\S\ref{sec:collapse}: Steiner-Free Grid Localization & \lean{CoordinateCollapse} & \lean{exists\_activeGrid\_arboral\_opt} \\
+\S\ref{sec:collapse}: Infinite-to-Finite Computability Bridge & \lean{CoordinateCollapse} & \lean{geoOpt\_eq\_computableGeoOpt} \\
+\S\ref{sec:collapse}: Universal Row-Minimality of Greedy & \lean{GeometricGreedy} & \lean{greedyRow\_subset\_of\_arborallySatisfied} \\
+\S\ref{sec:collapse}: Arboral Soundness of Greedy & \lean{GeometricGreedy} & \lean{IsArborallySatisfied\ldot union\_greedyRow} \\
+\S\ref{sec:trees}: Left/Right Rotation Search Invariance & \lean{TreeModel} & \lean{BST\ldot IsValid\ldot rotLeft}, \lean{BST\ldot IsValid\ldot rotRight} \\
+\S\ref{sec:trees}: Ancestor--Descendant Interval Dichotomy & \lean{TreeModel} & \lean{BST\ldot dichotomy\_lt}, \lean{BST\ldot dichotomy\_gt} \\
+\S\ref{sec:trees}: Operational BST $\Rightarrow$ Arboral Trace & \lean{TreeModel} & \lean{isArborallySatisfied\_bstTrace} \\
+\S\ref{sec:trees}: $\GeoOPT \le$ Dynamic Pointer Cost & \lean{TreeModel} & \lean{geoOpt\_le\_bstExec\_cost} \\
+\S\ref{sec:wilber}: Monotone Chain Exact Cost ($2n-1$) & \lean{LowerBounds} & \lean{geoOpt\_monotoneChain} \\
+\S\ref{sec:wilber}: $2143$ Monochrome Shared-Pierce Audit & \lean{LowerBounds} & \lean{plusConfig\_same\_sign\_shared\_pierce} \\
+\S\ref{sec:wilber}: 2D Box-Packing Superadditivity & \lean{WilberLowerBound} & \lean{geoOpt\_box\_packing} \\
+\S\ref{sec:wilber}: Single-Split Disjoint Alternation Bound & \lean{WilberLowerBound} & \lean{wilber\_paired\_alternation\_bound} \\
+\S\ref{sec:wilber}: $2$-Key Tightness \& Greedy Optimality ($3k$) & \lean{WilberLowerBound} & \lean{twoKey\_wilber\_and\_greedy\_tight} \\
+\S\ref{sec:permutations}: Order-Isomorphism Invariance & \lean{ExtremalSeparations} & \lean{geoOpt\_mapCoord} \\
+\S\ref{sec:permutations}: Complete $S_3$ \& $n=4$ Extremal Census & \lean{ExtremalSeparations} & \lean{s3\_permutation\_census}, \lean{n4\_extremal\_benchmarks} \\
+\S\ref{sec:permutations}: Periodic $3$-Key Separation ($6k$ vs.\ $5k$) & \lean{ExtremalSeparations} & \lean{periodicV\_exact\_separation} \\
+\S\ref{sec:permutations}: One-Point Corner-Bridge Composition & \lean{PermutationTheory} & \lean{arborallySatisfied\_corner\_bridge} \\
+\S\ref{sec:permutations}: True Permutation Separation ($12k{-}3$ vs.\ $11k{-}3$) & \lean{PermutationTheory} & \lean{true\_permutation\_separation} \\
 \bottomrule
 \end{tabularx}
 \caption{Theorem-to-declaration map across the eight core Lean~4 modules ($0$~\texttt{sorry}s).}
@@ -105,7 +110,7 @@ Ch.~5: True Permutation Separation ($12k{-}3$ vs.\ $11k{-}3$) & \lean{Permutatio
 
 % ============================================================================
 \section{Arboral Geometry, Symmetries, and Hereditary Closure}
-\label{sec:ch1}
+\label{sec:foundations}
 
 We model the discrete space-time plane as $\mathsf{Point} := \mathbb{N} \times \mathbb{N}$, where the first coordinate denotes key rank $x$ and the second denotes timestamp $t$. Two points $p, q \in \mathbb{N} \times \mathbb{N}$ are \emph{strictly unaligned} (\lean{StrictlyUnaligned}) if $p_1 \neq q_1$ and $p_2 \neq q_2$. Their closed axis-aligned bounding box (\lean{InClosedBox}) is
 \[
@@ -119,7 +124,7 @@ A finite point set $S \subset \mathbb{N} \times \mathbb{N}$ is \emph{arborally s
 \]
 \end{definition}
 
-For any finite $X$, the full Cartesian grid $\Grid(X) := \pi_1(X) \times \pi_2(X)$ contains the horizontal-vertical corner $(p_1, q_2) \notin \{p, q\}$ inside every strictly unaligned box $\BoxCl(p, q)$, establishing well-definedness via $\GeoOPT(X) \le |\Grid(X)| \le |X|^2$ (\lean{isArborallySatisfied\_activeGrid}, \lean{geoOpt\_le\_sq}). Moreover, quantifying over finite subsets supplies a constructive \lean{Decidable} instance for \lean{IsArborallySatisfied}.
+For any finite $X$, the full Cartesian active grid $\Grid(X) := \pi_1(X) \times \pi_2(X)$ contains the corner $(p_1, q_2) \notin \{p, q\}$ inside every strictly unaligned box $\BoxCl(p, q)$, establishing well-definedness via $\GeoOPT(X) \le |\Grid(X)| \le |X|^2$ (\lean{isArborallySatisfied\_activeGrid}, \lean{geoOpt\_le\_sq}). Bounded quantification over finite sets provides a constructive \lean{Decidable} instance for \lean{IsArborallySatisfied}.
 
 \begin{proposition}[Hereditary Closure and Dihedral Dualities]
 Let $S, X \subset \mathbb{N} \times \mathbb{N}$ be finite point sets.
@@ -131,153 +136,160 @@ Let $S, X \subset \mathbb{N} \times \mathbb{N}$ be finite point sets.
 
 % ============================================================================
 \section{Steiner-Free Coordinate Collapse and Online Geometric Greedy}
-\label{sec:ch2}
+\label{sec:collapse}
 
 \subsection{Eliminating External Steiner Coordinates on \texorpdfstring{$\mathbb{N}\times\mathbb{N}$}{N x N}}
 
-Because $\GeoOPT(X)$ ranges over \emph{all} finite supersets $S \subset \mathbb{N}\times\mathbb{N}$, it is not \emph{a priori} computable: could an offline optimum reduce cost by placing auxiliary ``Steiner'' points on unused key columns $x_0 \notin \pi_1(X)$ or fractional/idle timestamps $t_0 \notin \pi_2(X)$? We rule this out constructively via an adjacent-gap collapse operation $\kappa_{x_0 \to x_1}(x, y)$, which maps $(x_0, y) \mapsto (x_1, y)$ and fixes all other columns.
+Because $\GeoOPT(X)$ ranges over \emph{all} finite supersets $S \subset \mathbb{N}\times\mathbb{N}$, it is defined non-constructively via \texttt{Nat.find}: in principle, one must ask whether an offline optimum could reduce cardinality by placing auxiliary ``Steiner'' points on unused key columns $x_0 \notin \pi_1(X)$ or idle timestamps $t_0 \notin \pi_2(X)$. Collapsing an unused column directly onto a distant active column can fail when intermediate columns exist; instead, we prove that collapsing onto an \emph{adjacent} occupied column via $\kappa_{x_0 \to x_1}(x, y)$ (mapping $(x_0, y) \mapsto (x_1, y)$ and fixing all other columns) always preserves arboral satisfaction.
 
 \begin{lemma}[Closer-Preimage Column Collapse --- \lean{IsArborallySatisfied\ldot collapseCol}]
-Let $S \subset \mathbb{N}\times\mathbb{N}$ be arborally satisfied and suppose $S$ contains no point $(x, y)$ with $\min(x_0, x_1) < x < \max(x_0, x_1)$. Then $\kappa_{x_0 \to x_1}(S)$ is arborally satisfied and satisfies $|\kappa_{x_0 \to x_1}(S)| \le |S|$.
+\label{lem:collapse_col}
+Let $S \subset \mathbb{N}\times\mathbb{N}$ be arborally satisfied and let $x_0 \neq x_1$ be columns such that $S$ contains no point $(x, y)$ with $\min(x_0, x_1) < x < \max(x_0, x_1)$. Then $\kappa_{x_0 \to x_1}(S)$ is arborally satisfied and satisfies $|\kappa_{x_0 \to x_1}(S)| \le |S|$.
 \end{lemma}
 \begin{proof}
-Let $m = \min(x_0, x_1)$ and $M = \max(x_0, x_1)$, and take strictly unaligned $p', q' \in \kappa_{x_0 \to x_1}(S)$. By horizontal symmetry, assume $p'_1 = x_1$ and $q'_1 \neq x_1$ comes from $(q'_1, q'_2) \in S$. Consider the case $q'_1 < m$ (the case $q'_1 > M$ is symmetric via $M$):
+Let $m = \min(x_0, x_1)$ and $M = \max(x_0, x_1)$, and take strictly unaligned $p', q' \in \kappa_{x_0 \to x_1}(S)$. If $p'_1, q'_1 \neq x_1$, both points are their own unique preimages in $S$ outside $[m, M]$, so any $S$-witness $r$ maps into $\BoxCl(p', q') \setminus \{p', q'\}$. Otherwise, by symmetry assume $p'_1 = x_1$ and $q'_1 \neq x_1$ has unique preimage $q' \in S$. Consider $q'_1 < m$ (the side $q'_1 > M$ is symmetric, swapping $m$ and $M$; see Figure~\ref{fig:collapse}):
 \begin{itemize}[nosep]
   \item \emph{Case 1: $(m, p'_2) \in S$.} Selecting this \emph{closer} preimage $p = (m, p'_2)$ guarantees $p_1 = m < M$, so any witness $r \in S \setminus \{p, q'\}$ in $[q'_1, m] \times \BoxCl_y(p', q')$ satisfies $r_1 \le m < M$; hence $\kappa_{x_0 \to x_1}(r)$ cannot collide with $(x_1, p'_2)$ unless $r = (m, p'_2) = p$, a contradiction.
-  \item \emph{Case 2: $(m, p'_2) \notin S$.} Then $p = (M, p'_2) \in S$ is the \emph{unique} preimage of $p'$. Any witness $r \in S \setminus \{p, q'\}$ in $[q'_1, M] \times \BoxCl_y(p', q')$ cannot lie in $(m, M)$ by the empty-gap hypothesis, so either $r_1 \le m$ or $r_1 = M$ with $r_2 \neq p'_2$; in both subcases $\kappa_{x_0 \to x_1}(r) \in \BoxCl(p', q') \setminus \{p', q'\}$.\qedhere
+  \item \emph{Case 2: $(m, p'_2) \notin S$.} Then $p = (M, p'_2) \in S$ is the \emph{unique} preimage of $p'$ in $S$. Any witness $r \in S \setminus \{p, q'\}$ in $[q'_1, M] \times \BoxCl_y(p', q')$ cannot lie in $(m, M)$ by the empty-gap hypothesis, so either $r_1 \le m$ or $r_1 = M$ with $r_2 \neq p'_2$; in both subcases $\kappa_{x_0 \to x_1}(r) \in \BoxCl(p', q') \setminus \{p', q'\}$.\qedhere
 \end{itemize}
 \end{proof}
 
-Iterating \lean{collapseCol} from non-active columns $x_0 \in \pi_1(S)\setminus\pi_1(X)$ onto their nearest active neighbor in $\pi_1(X)$ and applying transpose duality (\lean{swapSet}) eliminates all external rows as well:
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.78, every node/.style={font=\footnotesize}]
+  \fill[blue!7] (0.4,0.5) rectangle (2.5,2.8);
+  \fill[gray!14] (2.5,0) rectangle (4.5,3.5);
+  \draw[dashed,gray!70] (2.5,0) -- (2.5,3.5) node[above,black] {$m$};
+  \draw[dashed,gray!70] (4.5,0) -- (4.5,3.5) node[above,black] {$M$};
+  \draw[->,thick,red!70!black] (4.5,2.8) .. controls (3.85,3.25) and (3.15,3.25) .. (2.58,2.87);
+  \node[red!70!black,above] at (3.5,3.18) {$\kappa_{x_0 \to x_1}$};
+  \node[gray!65!black,align=center] at (3.5,1.4) {empty gap\\in $\pi_1(S)$};
+  \draw[blue!65!black,thick] (0.4,0.5) rectangle (2.5,2.8);
+  \filldraw[black] (0.4,0.5) circle (2.6pt) node[below left] {$q'$};
+  \filldraw[blue!75!black] (2.5,2.8) circle (2.8pt) node[above left] {$(m, p'_2)$};
+  \filldraw[black!55] (4.5,2.8) circle (2.4pt) node[right] {$(M, p'_2)$};
+  \filldraw[green!55!black] (1.45,1.7) circle (2.8pt) node[above left] {$r$};
+\end{tikzpicture}
+\caption{Closer-preimage selection in \lean{IsArborallySatisfied\ldot collapseCol}: when $q'_1 < m$ and $(m, p'_2) \in S$, querying $\BoxCl((m, p'_2), q')$ confines the witness $r$ to $r_1 \le m < M$, preventing $\kappa_{x_0 \to x_1}(r)$ from collapsing onto $(x_1, p'_2)$.}
+\label{fig:collapse}
+\end{figure}
+
+When $X \neq \emptyset$ and $\pi_1(S) \setminus \pi_1(X) \neq \emptyset$, picking any external column $x_0 \in \pi_1(S) \setminus \pi_1(X)$ and its \emph{nearest occupied neighbor in $\pi_1(S)$}---namely $\min\{z \in \pi_1(S) : z > x_0\}$ if non-empty, and otherwise $\max\{z \in \pi_1(S) : z < x_0\}$ (which exists since $\emptyset \neq \pi_1(X) \subseteq \pi_1(S)$)---ensures that $(m, M) \cap \pi_1(S) = \emptyset$. Applying Lemma~\ref{lem:collapse_col} preserves $X \subseteq S$ and strictly decreases $|\pi_1(S) \setminus \pi_1(X)|$ (even if $x_1$ itself is external). Inducting on $|\pi_1(S) \setminus \pi_1(X)|$ (\lean{collapse\_cols\_to\_active}) and repeating on $S^\top$ via \lean{swapSet} eliminates all external columns and rows:
 
 \begin{theorem}[Steiner-Free Localization \& Computability]
 \label{thm:collapse}
-Every finite $X \subset \mathbb{N}\times\mathbb{N}$ achieves $\GeoOPT(X)$ via an arborally satisfied subset $S^\star \subseteq \Grid(X)$ (\lean{exists\_activeGrid\_arboral\_opt}). Consequently, infinite-plane $\GeoOPT(X)$ equals the finite active-grid powerset minimum $\CompOPT(X)$ (\lean{geoOpt\_eq\_computableGeoOpt}) and is invariant under arbitrary strictly monotone coordinate embeddings $(f, g)$ (\lean{geoOpt\_mapCoord}).
+Every finite $X \subset \mathbb{N}\times\mathbb{N}$ achieves $\GeoOPT(X)$ via an arborally satisfied subset $S^\star \subseteq \Grid(X)$ (\lean{exists\_activeGrid\_arboral\_opt}). Consequently, infinite-plane $\GeoOPT(X)$ equals the executable active-grid powerset minimum $\CompOPT(X)$ (\lean{geoOpt\_eq\_computableGeoOpt}) and is invariant under arbitrary strictly monotone coordinate maps $(f, g)$ (\lean{geoOpt\_mapCoord}).
 \end{theorem}
-
-\begin{figure}[t!]
-\centering
-\begin{minipage}[b]{0.47\textwidth}
-\centering
-\begin{tikzpicture}[scale=0.72, every node/.style={font=\footnotesize}]
-  \fill[blue!7] (0.5,0.6) rectangle (2.5,3.1);
-  \fill[gray!14] (2.5,0) rectangle (4.0,3.8);
-  \draw[dashed,gray!70] (2.5,0) -- (2.5,3.8) node[above,black] {$m$};
-  \draw[dashed,gray!70] (4.0,0) -- (4.0,3.8) node[above,black] {$M$};
-  \draw[->,thick,red!70!black] (4.0,3.1) .. controls (3.45,3.58) and (3.0,3.58) .. (2.56,3.18);
-  \node[red!70!black,above] at (3.28,3.52) {$\kappa$};
-  \node[gray!65!black,align=center] at (3.25,1.55) {empty\\gap};
-  \draw[blue!65!black,thick] (0.5,0.6) rectangle (2.5,3.1);
-  \filldraw[black] (0.5,0.6) circle (2.6pt) node[below left] {$q'$};
-  \filldraw[blue!75!black] (2.5,3.1) circle (2.8pt) node[above left] {$(m,y_p)$};
-  \filldraw[black!55] (4.0,3.1) circle (2.4pt) node[right] {$(M,y_p)$};
-  \filldraw[green!55!black] (1.5,1.85) circle (2.8pt) node[above left] {$r$};
-\end{tikzpicture}\par\smallskip
-{\footnotesize\bfseries (a) Closer-preimage collapse (\lean{collapseCol})}
-\end{minipage}\hfill
-\begin{minipage}[b]{0.48\textwidth}
-\centering
-\begin{tikzpicture}[scale=0.72, every node/.style={font=\footnotesize}]
-  \draw[step=1,gray!30,thin] (0,0) grid (3.4,3.4);
-  \draw[->,thin,gray!70] (0,0) -- (3.7,0) node[right,black] {$x$};
-  \draw[->,thin,gray!70] (0,0) -- (0,3.7) node[above,black] {$t$};
-  \draw[thick,blue!70!black,fill=blue!8,fill opacity=0.55] (1,0) rectangle (3,2);
-  \draw[thick,orange!85!black,dashed,fill=orange!10,fill opacity=0.45] (0,1) rectangle (2,3);
-  \filldraw[black] (1,0) circle (2.8pt) node[below] {$(1,0)$};
-  \filldraw[black] (0,1) circle (2.8pt) node[left] {$(0,1)$};
-  \filldraw[black] (3,2) circle (2.8pt) node[right] {$(3,2)$};
-  \filldraw[black] (2,3) circle (2.8pt) node[above] {$(2,3)$};
-  \filldraw[red!80!black] (1,1) circle (3.3pt)
-    node[above right=1pt,fill=white,inner sep=0.8pt] {$(1,1)$};
-\end{tikzpicture}\par\smallskip
-{\footnotesize\bfseries (b) Shared external pierce on $2143$ (\lean{plusConfig})}
-\end{minipage}
-\caption{(a)~Selecting the closer preimage $(m, y_p) \in S$ prevents interior witnesses $r$ from collapsing onto the target corner. (b)~On $X_+ = \{(1,0),(0,1),(3,2),(2,3)\}$, two positive-slope corner-independent empty boxes $[1,3]\times[0,2]$ and $[0,2]\times[1,3]$ are simultaneously satisfied by a single external point $(1,1) \notin X_+$.}
-\label{fig:collapse_pierce}
-\end{figure}
 
 \subsection{Universal Poset Minimality and Soundness of Geometric Greedy}
 
-Given an arborally satisfied history $S \subset \mathbb{N} \times [0, t)$ and query $(x_t, t)$, a past point $p \in S$ is \emph{directly visible} (\lean{DirectlyVisible}) to $(x_t, t)$ if $p_1 \neq x_t$ and $\BoxCl(p, (x_t, t)) \cap (S \setminus \{p\}) = \emptyset$. Online Geometric Greedy (\emph{GreedyFuture}~\cite{DHIKP2009}) appends the row
+Given an arborally satisfied prefix $S \subset \mathbb{N} \times [0, t)$ and query $(x_t, t)$, a point $p \in S$ is \emph{directly visible} (\lean{IsDirectVisible}) to $(x_t, t)$ if $p_1 \neq x_t$ and $\BoxCl(p, (x_t, t)) \cap (S \setminus \{p\}) = \emptyset$. Online Geometric Greedy (\emph{GreedyFuture}~\cite{Lucas1988,Munro2000,DHIKP2009}) appends the row
 \[
   \mathsf{greedyRow}(S, x_t, t) := \{(x_t, t)\} \cup \bigl\{ (p_1, t) \;\big|\; p \in S \text{ is directly visible to } (x_t, t) \bigr\}.
 \]
+For any request list $xs = [x_0, \dots, x_{m-1}]$, let $\mathsf{queryPoints}(xs) := \{(x_t, t) \mid 0 \le t < m\}$ (\lean{queryPoints}); henceforth we write $\GeoOPT(xs) := \GeoOPT(\mathsf{queryPoints}(xs))$ for brevity. Iterating \lean{greedyRow} from $\emptyset$ produces the execution trace $\mathsf{greedyExec}(xs)$ of cardinality $\Greedy(xs) := |\mathsf{greedyExec}(xs)|$.
 
 \begin{theorem}[Universal Minimality \& Arboral Soundness of Geometric Greedy]
 \label{thm:greedy}
 Let $S \subset \mathbb{N} \times [0, t)$ be arborally satisfied.
 \begin{enumerate}[nosep,label=(\roman*)]
   \item \textbf{Universal Poset Minimality} (\lean{greedyRow\_subset\_of\_arborallySatisfied}): For \emph{every} row $W \subset \mathbb{N} \times \{t\}$ containing $(x_t, t)$ such that $S \cup W$ is arborally satisfied, $\mathsf{greedyRow}(S, x_t, t) \subseteq W$.
-  \item \textbf{Arboral Soundness} (\lean{IsArborallySatisfied\ldot union\_greedyRow}): Adding the greedy row preserves arboral satisfaction of $S \cup \mathsf{greedyRow}(S, x_t, t)$; hence iterating \lean{greedyRow} over any access sequence $xs$ yields $\Greedy(xs) \ge \GeoOPT(\mathsf{queryPoints}(xs))$ (\lean{geoOpt\_le\_greedyCost}).
+  \item \textbf{Soundness} (\lean{IsArborallySatisfied\ldot union\_greedyRow}): The union $S \cup \mathsf{greedyRow}(S, x_t, t)$ remains arborally satisfied; hence $\GeoOPT(xs) \le \Greedy(xs)$ for every sequence $xs$ (\lean{geoOpt\_le\_greedyCost}).
 \end{enumerate}
 \end{theorem}
 
 % ============================================================================
-\section{Operational Binary Search Trees and Geometric Equivalence}
-\label{sec:ch3}
+\section{Operational Binary Search Trees and Trace Soundness}
+\label{sec:trees}
 
-To connect planar point sets back to concrete pointer manipulations, \lean{Essay/TreeModel.lean} defines inductive binary trees $\mathsf{BST}$ (\lean{leaf} and \lean{node left key right}) equipped with the recursive search-tree invariant \lean{BST.IsValid} and root rotations \lean{rotLeft} and \lean{rotRight}, proving key-set preservation and search validity invariance (\lean{BST\ldot IsValid\ldot rotLeft}, \lean{BST\ldot IsValid\ldot rotRight}).
+To ground planar point sets in concrete tree data structures, \lean{Essay/TreeModel.lean} defines inductive binary search trees $\mathsf{BST}$ (\lean{leaf} and \lean{node left key right}) equipped with the recursive ordering invariant \lean{BST.IsValid} and root rotations \lean{rotLeft} and \lean{rotRight}, verifying key-set and search-order preservation (\lean{BST\ldot IsValid\ldot rotLeft}, \lean{BST\ldot IsValid\ldot rotRight}).
 
 \begin{lemma}[BST Ancestor--Descendant Interval Dichotomy --- \lean{BST\ldot dichotomy\_lt}, \lean{BST\ldot dichotomy\_gt}]
 In any valid BST $T$, for every pair of keys $a, b \in T.\mathsf{keys}$ with $a < b$, either $a \in T.\mathsf{subtreeKeys}(b)$ ($a$ lies in the subtree rooted at $b$), or $b$ admits an ancestor $w \in T.\mathsf{keys}$ in $T$ satisfying $a \le w < b$ (and symmetrically $b < w \le a$ when $b < a$).
 \end{lemma}
 
-A dynamic BST execution $(T_0,\dots,T_m;\, U_0,\dots,U_{m-1})$ over key universe $K$ (\lean{ValidBSTExec}) touches at each step $t < m$ an upward-closed (root-connected) node subset $U_t \subseteq K$ in $T_t$ and reconfigures $U_t$ into $T_{t+1}$ while leaving the descendant sets $T_t.\mathsf{subtreeKeys}(v)$ of all untouched nodes $v \in K \setminus U_t$ unchanged.
+Following Demaine et al.~\cite[Section~2]{DHIKP2009}, a valid $m$-step dynamic BST execution over key universe $K$ (\lean{ValidBSTExec}), given by trees $(T_0,\dots,T_m)$ and touched sets $(U_0,\dots,U_{m-1})$, touches at each step $t < m$ an upward-closed (root-connected) node subset $U_t \subseteq K$ in $T_t$ (\lean{BST.IsUpwardClosed}) and reconfigures $U_t$ into a valid BST $T_{t+1}$ while preserving $T_{t+1}.\mathsf{subtreeKeys}(v) = T_t.\mathsf{subtreeKeys}(v)$ for every untouched key $v \in K \setminus U_t$.
 
-\begin{theorem}[Operational-to-Geometric Soundness --- \lean{isArborallySatisfied\_bstTrace}]
+\begin{theorem}[Operational-to-Geometric Trace Soundness --- \lean{isArborallySatisfied\_bstTrace}]
 \label{thm:tree_equiv}
-For every valid dynamic BST execution $(T_t, U_t)$, its space-time trace $\mathsf{bstTrace}(U) := \bigsqcup_{t=0}^{m-1} (U_t \times \{t\})$ is arborally satisfied. In particular, if $x_t \in U_t$ at each step $t < |xs|$, then (\lean{geoOpt\_le\_bstExec\_cost})
+For every valid dynamic BST execution $(T_t, U_t)$, its space-time trace $\mathsf{bstTrace}(m, U) := \bigsqcup_{t=0}^{m-1} (U_t \times \{t\})$ is arborally satisfied. Consequently, whenever $x_t \in U_t$ for all $t < |xs|$, we have (\lean{geoOpt\_le\_bstExec\_cost})
 \[
-  \GeoOPT\bigl(\mathsf{queryPoints}(xs)\bigr) \le \sum_{t=0}^{|xs|-1} |U_t|.
+  \GeoOPT(xs) \le \sum_{t=0}^{|xs|-1} |U_t|.
 \]
 \end{theorem}
 \begin{proof}
-Consider strictly unaligned trace points $(a, t_1)$ and $(b, t_2)$ with $t_1 < t_2$ and $a < b$ (the case $b < a$ is symmetric via \lean{dichotomy\_gt}), and suppose toward a contradiction that no third trace point lies in $[a, b] \times [t_1, t_2]$. Then $b \notin U_s$ for every $s \in [t_1, t_2)$. Because $U_{t_1}$ is upward-closed in $T_{t_1}$ with $a \in U_{t_1}$ and $b \notin U_{t_1}$, node $a$ cannot lie in $T_{t_1}.\mathsf{subtreeKeys}(b)$ (\lean{not\_mem\_subtreeKeys\_of\_upwardClosed}). Since $b \notin U_s$ across all $s \in [t_1, t_2)$, untouched-subtree preservation transports $a \notin T_s.\mathsf{subtreeKeys}(b)$ inductively to $a \notin T_{t_2}.\mathsf{subtreeKeys}(b)$. Applying the BST Interval Dichotomy in $T_{t_2}$ yields an ancestor $w \in [a, b)$ of $b$ in $T_{t_2}$. Upward closure of $U_{t_2}$ with $b \in U_{t_2}$ forces $w \in U_{t_2}$, producing $(w, t_2) \in \mathsf{bstTrace}(U) \cap ([a, b] \times [t_1, t_2])$ distinct from both endpoints---a contradiction.
+Consider strictly unaligned trace points $(a, t_1)$ and $(b, t_2)$ with $t_1 < t_2$ and $a < b$ (the case $b < a$ is symmetric via \lean{BST\ldot dichotomy\_gt}), and suppose no third trace point lies in $[a, b] \times [t_1, t_2]$. Then $b \notin U_s$ for every $s \in [t_1, t_2)$. Because $U_{t_1}$ is upward-closed in $T_{t_1}$ with $a \in U_{t_1}$ and $b \notin U_{t_1}$, key $a$ cannot lie in $T_{t_1}.\mathsf{subtreeKeys}(b)$ (\lean{BST\ldot not\_mem\_subtreeKeys\_of\_upwardClosed}). Untouched-subtree preservation transports $a \notin T_s.\mathsf{subtreeKeys}(b)$ inductively across $s \in [t_1, t_2)$ to $a \notin T_{t_2}.\mathsf{subtreeKeys}(b)$. Applying the BST Interval Dichotomy in $T_{t_2}$ yields an ancestor $w \in [a, b)$ of $b$ in $T_{t_2}$. Upward closure of $U_{t_2}$ with $b \in U_{t_2}$ forces $w \in U_{t_2}$, producing $(w, t_2) \in \mathsf{bstTrace}(m, U) \cap ([a, b] \times [t_1, t_2])$ distinct from both $(a, t_1)$ and $(b, t_2)$---a contradiction.
 \end{proof}
 
+\begin{remark}[Scope of the Operational Bridge]
+Theorem~\ref{thm:tree_equiv} mechanizes Lemma~2.1 of Demaine et al.~\cite{DHIKP2009}, certifying that $\GeoOPT(xs)$ is an unconditional lower bound on node-touch cost for all pointer-based BST algorithms. Formalizing the converse simulation (Theorem~2.2 of~\cite{DHIKP2009}, compiling any arborally satisfied set into a pointer-rotation execution within a constant factor via split/merge treaps) is left to future work.
+\end{remark}
+
 % ============================================================================
-\section{Box-Packing, Wilber's Alternation Bound, and Dual Thresholds}
-\label{sec:ch4}
+\section{Box-Packing, Single-Split Alternation Bounds, and Dual Thresholds}
+\label{sec:wilber}
 
-Generalizing 1D time splits via \lean{filter\_box} yields \emph{2D Box-Packing Superadditivity} (\lean{geoOpt\_box\_packing}): for any pairwise disjoint family $\{B_j\}_{j \in J}$ of closed boxes, $\sum_{j \in J} \GeoOPT(X \cap B_j) \le \GeoOPT(X)$. Likewise, if $\{B_i\}_{i \in I}$ are empty unsatisfied boxes whose punctured interiors $\BoxCl(p_i, q_i) \setminus \{p_i, q_i\}$ are pairwise disjoint from $X$ and from one another, then $\GeoOPT(X) \ge |X| + |I|$ (\lean{geoOpt\_ge\_card\_add\_disjoint\_boxes}), certifying $\GeoOPT(M_n) = 2n - 1$ on monotone chains $M_n = \{(i,i)\}_{i < n}$ (\lean{geoOpt\_monotoneChain}). By contrast, Figure~\ref{fig:collapse_pierce}(b) exhibits our formal audit on $X_+$ ($2143$, \lean{plusConfig\_same\_sign\_shared\_pierce}), refuting folklore claims that same-sign corner-independent empty boxes require distinct witnesses.
+Generalizing 1D time splits via \lean{IsArborallySatisfied\ldot filter\_box} yields \emph{2D Box-Packing Superadditivity} (\lean{geoOpt\_box\_packing}): for any pairwise disjoint family $\{B_j\}_{j \in J}$ of closed boxes, $\sum_{j \in J} \GeoOPT(X \cap B_j) \le \GeoOPT(X)$. Likewise, if $\{(p_i, q_i)\}_{i \in I}$ are empty unsatisfied pairs in $X$ whose punctured boxes $\BoxCl(p_i, q_i) \setminus X$ are pairwise disjoint, then $\GeoOPT(X) \ge |X| + |I|$ (\lean{geoOpt\_ge\_card\_add\_disjoint\_boxes}), certifying $\GeoOPT(M_n) = 2n - 1$ on monotone chains $M_n = \{(i,i)\}_{i < n}$ for $n \ge 1$ (\lean{geoOpt\_monotoneChain}).
 
-To formalize Wilber's first lower bound~\cite{Wilber1989}, fix a key window $[\mathit{lo}, \mathit{hi}]$ split between $s$ and $s+1$ ($\mathit{lo} \le s < \mathit{hi}$). Whenever disjoint time windows $[t_1^{(j)}, t_2^{(j)}]$ each contain a left-side query $p^{(j)} \in [\mathit{lo}, s] \times [t_1^{(j)}, t_2^{(j)}]$ and a right-side query $q^{(j)} \in [s+1, \mathit{hi}] \times [t_1^{(j)}, t_2^{(j)}]$ at distinct times, every slice contributes at least $3$ points (\lean{wilber\_paired\_alternation\_bound}):
+By contrast, Figure~\ref{fig:plus_pierce} illustrates our machine-checked audit on the skew-merged permutation $X_+$ ($2143$, \lean{plusConfig\_same\_sign\_shared\_pierce}): two positive-slope, corner-independent empty boxes $R_1 = [0,3]\times[1,2]$ and $R_2 = [1,2]\times[0,3]$ share the external point $(1,1) \notin X_+$, confirming formally why independent-rectangle bounds~\cite{DHIKP2009} cannot rely on local disjointness of witnesses alone (globally, cascading unsatisfied boxes still force $\GeoOPT(X_+) = 7$).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.76, every node/.style={font=\footnotesize}]
+  \draw[step=1,gray!30,thin] (0,0) grid (3.3,3.3);
+  \draw[->,thin,gray!70] (0,0) -- (3.65,0) node[right,black] {$x$};
+  \draw[->,thin,gray!70] (0,0) -- (0,3.65) node[above,black] {$t$};
+  \draw[thick,blue!70!black,fill=blue!8,fill opacity=0.55] (0,1) rectangle (3,2);
+  \draw[thick,orange!85!black,dashed,fill=orange!10,fill opacity=0.45] (1,0) rectangle (2,3);
+  \filldraw[black] (1,0) circle (2.8pt) node[below] {$(1,0)$};
+  \filldraw[black] (0,1) circle (2.8pt) node[left] {$(0,1)$};
+  \filldraw[black] (3,2) circle (2.8pt) node[right] {$(3,2)$};
+  \filldraw[black] (2,3) circle (2.8pt) node[above] {$(2,3)$};
+  \filldraw[red!80!black] (1,1) circle (3.3pt)
+    node[above right=1pt,fill=white,inner sep=0.8pt] {$(1,1)$};
+\end{tikzpicture}
+\caption{Plus-configuration $X_+ = \{(1,0),(0,1),(3,2),(2,3)\}$ ($2143$, \lean{plusConfig\_same\_sign\_shared\_pierce}): the two positive-slope, corner-independent, $X_+$-empty boxes $R_1 = \BoxCl((0,1),(3,2)) = [0,3]\times[1,2]$ (solid) and $R_2 = \BoxCl((1,0),(2,3)) = [1,2]\times[0,3]$ (dashed) cross and are simultaneously pierced by $(1,1) \notin X_+$, illustrating why Demaine et al.'s independent-rectangle lower bound~\cite{DHIKP2009} requires global cascading replacement rather than naive $1$-to-$1$ local hitting sets.}
+\label{fig:plus_pierce}
+\end{figure}
+
+Specializing punctured-disjoint boxes to key splits yields a clean single-splitter alternation bound (\lean{wilber\_paired\_alternation\_bound}): fix $[\mathit{lo}, \mathit{up}]$ split between $s$ and $s+1$ ($\mathit{lo} \le s < \mathit{up}$), and suppose $\{(p^{(i)}, q^{(i)})\}_{i \in I} \subseteq X \times X$ satisfy $p^{(i)}_2 < q^{(i)}_2$, cross the split (one key in $[\mathit{lo}, s]$ and the other in $[s+1, \mathit{up}]$), have pairwise disjoint time intervals $[p^{(i)}_2, q^{(i)}_2]$, and satisfy the cleanliness condition that $[\mathit{lo}, \mathit{up}] \times [p^{(i)}_2, q^{(i)}_2]$ contains no point of $X$ other than $p^{(i)}$ and $q^{(i)}$. Then
 \[
-  3|J| \le \GeoOPT(X).
+  |X| + |I| \le \GeoOPT(X).
 \]
+Whereas Wilber's full first lower bound~\cite{Wilber1989} sums interleaved alternations across all $\Theta(n)$ splitters of a static reference tree simultaneously (yielding $\Omega(n \log n)$ on bit-reversal sequences), this single-splitter time-disjoint bound already suffices to establish exact tightness on $2$-key alternating sequences:
 
-\begin{theorem}[Tightness of Wilber's Bound \& $2$-Key Greedy Optimality --- \lean{twoKey\_wilber\_and\_greedy\_tight}]
+\begin{theorem}[Tightness on $2$-Key Alternations \& Alphabet Threshold --- \lean{twoKey\_wilber\_and\_greedy\_tight}]
 \label{thm:wilber_twokey}
 Let $A^{(k)} = [0, 1, 0, 1, \dots, 0, 1]$ be the $2$-key alternating sequence of length $2k$ (\lean{alternatingTwoKey}). For every $k \in \mathbb{N}$,
 \[
-  \GeoOPT\bigl(\mathsf{queryPoints}(A^{(k)})\bigr) = 3k
+  \GeoOPT(A^{(k)}) = 3k
   \qquad\text{and}\qquad
   \Greedy(A^{(k)}) = 3k.
 \]
-Combined with $\Greedy(R^{(k)}) = 6k > 5k = \GeoOPT(R^{(k)})$ on $3$ keys, $|\pi_1(X)| = 3$ is the exact minimum alphabet size required for online myopia of \emph{Geometric Greedy}.
+Combined with $\Greedy(R^{(k)}) = 6k > 5k = \GeoOPT(R^{(k)})$ on $3$ keys (\S\ref{sec:permutations}), $|\pi_1(X)| = 3$ is the exact minimum alphabet size at which online myopia can arise on alternating/periodic sequences.
 \end{theorem}
 
 % ============================================================================
 \section{Corner-Bridge Linearity and True Permutation Separations}
-\label{sec:ch5}
+\label{sec:permutations}
 
-Exhaustive kernel evaluation via Theorem~\ref{thm:collapse} establishes $\Greedy(xs) = \GeoOPT(xs)$ for all sequences of length $\le 2$ (\lean{greedyCost\_pair\_eq\_geoOpt}), pins down the $S_3$ phase transition (\lean{s3\_permutation\_census}: $\Greedy = 6 > 5 = \GeoOPT$ precisely on $[0,2,1]$ and $[2,0,1]$), and proves $\Greedy(R^{(k)}) = 6k$ vs.\ $\GeoOPT(R^{(k)}) = 5k$ on the $3$-key periodic sequence $R^{(k)} = [0,2,1]^k$ (\lean{periodicV\_exact\_separation}).
+Combining Theorem~\ref{thm:collapse} with kernel reflection (\texttt{decide}) proves $\Greedy(xs) = \GeoOPT(xs)$ on all sequences of length $\le 2$ (\lean{greedyCost\_pair\_eq\_geoOpt}), completes an exhaustive census of $S_3$ (\lean{s3\_permutation\_census}: $\GeoOPT = 5$ universally, whereas $\Greedy = 6 > 5$ exclusively on the split-last patterns $[0,2,1]$ and $[2,0,1]$), and establishes for all $k \ge 1$ the exact closed-form periodic separation $\Greedy(R^{(k)}) = 6k$ versus $\GeoOPT(R^{(k)}) = 5k$ on $R^{(k)} = [0,2,1]^k$ (\lean{periodicV\_exact\_separation}).
 
-To lift these results to \emph{repetition-free permutations} $\pi \in S_N$ (where each key is queried once), we first prove a general block-gluing theorem in \lean{Essay/PermutationTheory.lean}:
+Because $R^{(k)}$ queries only three distinct keys repeatedly, a natural question is whether linear additive and constant-factor separations can also be certified on \emph{repetition-free permutations} $\pi \in S_N$. To construct scalable offline witnesses on permutations, we prove a general block-gluing theorem in \lean{Essay/PermutationTheory.lean}:
 
 \begin{theorem}[One-Point Corner-Bridge Composition --- \lean{arborallySatisfied\_corner\_bridge}]
 \label{thm:bridge}
 Let $S_1 \subset [0, a]\times[0, b]$ and $S_2 \subset [a+1,\infty)\times[b+1,\infty)$ be arborally satisfied sets carrying adjacent boundary corners $(a, b) \in S_1$ and $(a+1, b+1) \in S_2$. Then $S_1 \cup \{(a, b+1)\} \cup S_2$ is arborally satisfied and has cardinality $|S_1| + |S_2| + 1$.
 \end{theorem}
 \begin{proof}
-For $p \in S_1$ and $q \in S_2$, the bridge $(a, b+1)$ satisfies $p_1 \le a < q_1$ and $p_2 \le b < b+1 \le q_2$, piercing $\BoxCl(p, q) \setminus \{p, q\}$. For $p \in S_1$ and $q = (a, b+1)$ with $p_1 < a$, the corner $(a, b) \in S_1 \setminus \{p, q\}$ lies in $[p_1, a] \times [p_2, b+1]$; symmetrically, for $p = (a, b+1)$ and $q \in S_2$ with $a < q_1$ and $b+1 < q_2$, the corner $(a+1, b+1) \in S_2 \setminus \{p, q\}$ lies in $[a, q_1] \times [b+1, q_2]$.
+For $p \in S_1$ and $q \in S_2$, the bridge $(a, b+1)$ satisfies $p_1 \le a < q_1$ and $p_2 \le b < b+1 \le q_2$, piercing $\BoxCl(p, q) \setminus \{p, q\}$ (Figure~\ref{fig:perm_sep}(a)). For $p \in S_1$ and $q = (a, b+1)$ with $p_1 < a$, the corner $(a, b) \in S_1 \setminus \{p, q\}$ lies in $[p_1, a] \times [p_2, b+1]$; symmetrically, for $p = (a, b+1)$ and $q \in S_2$ with $a < q_1$ and $b+1 < q_2$, the corner $(a+1, b+1) \in S_2 \setminus \{p, q\}$ lies in $[a, q_1] \times [b+1, q_2]$.
 \end{proof}
 
 \begin{figure}[htbp]
 \centering
 \begin{minipage}[b]{0.47\textwidth}
 \centering
-\begin{tikzpicture}[scale=0.58, every node/.style={font=\scriptsize}]
+\begin{tikzpicture}[scale=0.56, every node/.style={font=\scriptsize}]
   \draw[thick,blue!65!black,fill=blue!7] (0,0) rectangle (2.5,2.5);
   \node[blue!65!black,font=\footnotesize\bfseries] at (0.65,1.9) {$S_1$};
   \draw[thick,teal!70!black,fill=teal!7] (3.4,3.4) rectangle (5.9,5.9);
@@ -295,7 +307,7 @@ For $p \in S_1$ and $q \in S_2$, the bridge $(a, b+1)$ satisfies $p_1 \le a < q_
 \end{minipage}\hfill
 \begin{minipage}[b]{0.49\textwidth}
 \centering
-\begin{tikzpicture}[scale=0.52, every node/.style={font=\scriptsize}]
+\begin{tikzpicture}[scale=0.50, every node/.style={font=\scriptsize}]
   \draw[step=1,gray!28,thin] (0,0) grid (7,7);
   \draw[->,thin,gray!70] (0,0) -- (7.45,0) node[right,black] {$x$};
   \draw[->,thin,gray!70] (0,0) -- (0,7.45) node[above,black] {$t$};
@@ -310,59 +322,95 @@ For $p \in S_1$ and $q \in S_2$, the bridge $(a, b+1)$ satisfies $p_1 \le a < q_
   \draw[thick,red!80!black,fill=white] (3,3) circle (4.0pt);
   \node[red!80!black,below right=1.5pt,fill=white,inner sep=0.9pt] at (3.05,2.95) {missing $(3,3)$};
 \end{tikzpicture}\par\smallskip
-{\footnotesize\bfseries (b) Greedy trace on $\Sigma_2 \in S_8$\\($21$ pts vs.\ offline $19$ pts)}
+{\footnotesize\bfseries (b) Greedy trace on $\Sigma_2 \in S_8$\\($21$ pts vs.\ $19$-pt witness, $\GeoOPT \le 19$)}
 \end{minipage}
-\caption{(a)~One bridge point $(a, b+1)$ satisfies all cross-block pairs while adjacent corners $(a,b)\in S_1$ and $(a+1,b+1)\in S_2$ cover pairs involving the bridge itself. (b)~On the true permutation $\Sigma_2 = [3,0,2,1,7,4,6,5] \in S_8$, \emph{GreedyFuture} omits $(3,3)$, exposing both $(2,3)$ and $(3,2)$ at $t=4$ and forcing $12$ points in Block~2.}
+\caption{(a)~One bridge point $(a, b+1)$ satisfies all cross-block pairs while adjacent corners $(a,b)\in S_1$ and $(a+1,b+1)\in S_2$ cover pairs involving the bridge itself. (b)~On the permutation $\Sigma_2 = [3,0,2,1,7,4,6,5] \in S_8$, \emph{GreedyFuture} omits $(3,3)$, exposing both $(2,3)$ and $(3,2)$ at $t=4$ and forcing $12$ points in Block~2.}
 \label{fig:perm_sep}
 \end{figure}
 
-Iterating the direct sum $xs \oplus ys := xs \mathbin{\Vert} \mathrm{map}(\cdot + |xs|, ys)$ on the $4$-key comb block $[3, 0, 2, 1]$ defines $\Sigma_k := [3, 0, 2, 1]^{\oplus k}$ (\lean{combPermList}). We prove that $\Sigma_k$ has length $4k$, is duplicate-free (\lean{Nodup}), and bijectively covers $\{0, 1, \dots, 4k-1\}$ (\lean{combPermList\_is\_permutation}), yielding our main separation theorem on genuine permutations:
+Iterating the direct sum $xs \oplus ys := xs \mathbin{\Vert} \mathrm{map}(\cdot + |xs|, ys)$ on the $4$-key comb block $[3, 0, 2, 1]$ defines $\Sigma_k := [3, 0, 2, 1]^{\oplus k}$ (\lean{combPermList}). We prove that $\Sigma_k$ has length $4k$, is duplicate-free (\lean{Nodup}), and bijectively covers $\{0, 1, \dots, 4k-1\}$ (\lean{combPermList\_is\_permutation}), yielding an infinite separation on genuine permutations:
 
 \begin{theorem}[Infinite Separation on True Permutations --- \lean{true\_permutation\_separation}]
 \label{thm:true_perm}
 For every integer $k \ge 1$, the repetition-free permutation $\Sigma_k \in S_{4k}$ of length $N = 4k$ satisfies
 \[
-  \GeoOPT\bigl(\mathsf{queryPoints}(\Sigma_k)\bigr) \le 11k - 3
+  \GeoOPT(\Sigma_k) \le 11k - 3
   \qquad\text{and}\qquad
   \Greedy(\Sigma_k) = 12k - 3,
 \]
 certifying an unbounded additive suboptimality gap $\Greedy(\Sigma_k) - \GeoOPT(\Sigma_k) \ge k = N/4$ and an asymptotic multiplicative ratio of at least $\frac{12}{11}$ on permutations without repeated keys.
 \end{theorem}
 \begin{proof}
-For $k = 1$, an explicit $8$-point witness gives $\GeoOPT(\Sigma_1) \le 8 = 11(1) - 3$. For $k \ge 2$, chaining an initial $9$-point witness on $[0,3]^2$ carrying $(3,3)$ (\lean{combBlockFirst}), $k - 2$ shifted $10$-point interior witnesses carrying both $(0,0)$ and $(3,3)$ (\lean{combBlockMid}), and a terminal $9$-point witness carrying $(0,0)$ (\lean{combBlockLast}) via $k - 1$ applications of Theorem~\ref{thm:bridge} produces an arborally satisfied superset of size $9 + 10(k-2) + 9 + (k-1) = 11k - 3$ (\lean{geoOpt\_combPermList\_le}). Conversely, we prove by induction on $m \ge 1$ (\lean{greedyExec\_combPermList\_invariant}) that after $m$ blocks, the greedy trace $S$ satisfies $(4m-1, 4m-1) \notin S$ while $(4m-1, 4m-2), (4m-2, 4m-1) \in S$ (Figure~\ref{fig:perm_sep}(b)). When key $4m+3$ arrives at $t = 4m$, the missing corner $(4m-1, 4m-1)$ leaves \emph{both} $(4m-2, 4m-1)$ and $(4m-1, 4m-2)$ directly visible, forcing $3 + 3 + 3 + 3 = 12$ greedy points across steps $4m,\dots,4m+3$ while preserving $(4m+3, 4m+3) \notin S'$, giving $\Greedy(\Sigma_k) = 9 + 12(k-1) = 12k - 3$.
+For $k = 1$, an explicit $8$-point witness gives $\GeoOPT(\Sigma_1) \le 8 = 11(1) - 3$. For $k \ge 2$, chaining an initial $9$-point witness on $[0,3]^2$ carrying $(3,3)$ (\lean{combBlockFirst}), $k - 2$ shifted $10$-point interior witnesses carrying both $(0,0)$ and $(3,3)$ (\lean{combBlockMid}), and a terminal $9$-point witness carrying $(0,0)$ (\lean{combBlockLast}) via $k - 1$ applications of Theorem~\ref{thm:bridge} produces an arborally satisfied superset of size $9 + 10(k-2) + 9 + (k-1) = 11k - 3$ (\lean{geoOpt\_combPermList\_le}). Conversely, induction on $m \ge 1$ (\lean{greedyExec\_combPermList\_invariant}) shows that after $m$ blocks, the greedy trace $S$ satisfies $(4m-1, 4m-1) \notin S$ while $(4m-1, 4m-2), (4m-2, 4m-1) \in S$ (Figure~\ref{fig:perm_sep}(b)). When key $4m+3$ arrives at $t = 4m$, the missing corner $(4m-1, 4m-1)$ leaves \emph{both} $(4m-2, 4m-1)$ and $(4m-1, 4m-2)$ directly visible, forcing $3 + 3 + 3 + 3 = 12$ greedy points across steps $4m,\dots,4m+3$ while preserving $(4m+3, 4m+3) \notin S'$, giving $\Greedy(\Sigma_k) = 9 + 12(k-1) = 12k - 3$.
 \end{proof}
 
-\section*{Conclusion and Open Formalization Frontier}
-\addcontentsline{toc}{section}{Conclusion and Open Formalization Frontier}
+% ============================================================================
+\section{Conclusion and Open Formalization Directions}
+\label{sec:conclusion}
 
-Across five chapters ($3{,}582$ lines of zero-\texttt{sorry} Lean~4 code), we have constructed a complete mechanized bridge from pointer-based BST rotations to planar arboral geometry, Steiner-free coordinate localization, Wilber alternation lower bounds, and repetition-free permutation separations. This library provides the exact formal substrate needed to tackle two landmark targets in Lean~4: Sadeh and Kaplan's recursive $\ge 2$-competitive lower bound for \emph{GreedyFuture}~\cite{SadehKaplan2023}, and the multi-scale scaling upper bound $2^{O(\sqrt{\log\log n})}$ of Guo, Pettie, Skora, and Wan~\cite{GuoPettie2026}.
+Across eight core modules ($4{,}073$ lines of zero-\texttt{sorry} Lean~4 code), we have constructed a self-contained formalization connecting operational BST rotations to planar arboral satisfaction, Steiner-free coordinate localization, single-split alternation lower bounds, and repetition-free permutation separations. Three natural formalization milestones build directly on this foundation:
+\begin{enumerate}[nosep,label=(\arabic*)]
+  \item \textbf{Geometric-to-Operational Simulation:} Mechanizing Theorem~2.2 of Demaine et al.~\cite{DHIKP2009} (and the tree-to-geometry equivalence of Lucas/Munro's pointer-based \emph{GreedyFuture}) to complete a two-way $O(1)$-competitive bridge with \lean{ValidBSTExec};
+  \item \textbf{Multi-Scale Lower Bounds:} Formalizing Demaine et al.'s full Independent Rectangle Bound, Wilber's multi-level tree bound ($\Omega(n \log n)$ on bit-reversal), and Sadeh and Kaplan's recursive $2$-competitive lower bound for \emph{GreedyFuture}~\cite{SadehKaplan2023};
+  \item \textbf{Forbidden-Submatrix Upper Bounds:} Mechanizing pattern-avoidance bounds~\cite{Chalermsook2015,Durr2026} and the scaling analysis of Guo, Pettie, Skora, and Wan~\cite{GuoPettie2026}.
+\end{enumerate}
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 
 \bibitem{SleatorTarjan1985}
 D.~D. Sleator and R.~E. Tarjan.
 \newblock Self-adjusting binary search trees.
 \newblock \emph{Journal of the ACM}, 32(3):652--686, 1985.
 
+\bibitem{Lucas1988}
+J.~M. Lucas.
+\newblock Canonical forms for competitive binary search tree algorithms.
+\newblock Technical Report DCS-TR-250, Department of Computer Science, Rutgers University, 1988.
+
 \bibitem{Wilber1989}
 R.~Wilber.
 \newblock Lower bounds for accessing binary search trees with rotations.
 \newblock \emph{SIAM Journal on Computing}, 18(1):56--67, 1989.
+
+\bibitem{Munro2000}
+J.~I. Munro.
+\newblock On the competitiveness of linear search.
+\newblock In \emph{Proceedings of the 8th Annual European Symposium on Algorithms (ESA)}, volume 1879 of \emph{LNCS}, pages 338--345. Springer, 2000.
 
 \bibitem{DHIKP2009}
 E.~D. Demaine, D.~Harmon, J.~Iacono, D.~Kane, and M.~P\u{a}tra\c{s}cu.
 \newblock The geometry of binary search trees.
 \newblock In \emph{Proceedings of the 20th Annual ACM-SIAM Symposium on Discrete Algorithms (SODA)}, pages 496--505, 2009.
 
+\bibitem{HiraiYamamoto2011}
+Y.~Hirai and K.~Yamamoto.
+\newblock Balancing weight-balanced trees.
+\newblock \emph{Journal of Functional Programming}, 21(3):287--307, 2011.
+
 \bibitem{Chalermsook2015}
 P.~Chalermsook, M.~Goswami, L.~Kozma, K.~Mehlhorn, and T.~Saranurak.
 \newblock Pattern-avoiding access in binary search trees.
 \newblock In \emph{Proceedings of the 56th Annual IEEE Symposium on Foundations of Computer Science (FOCS)}, pages 410--423, 2015.
 
+\bibitem{HaslbeckNipkow2016}
+M.~P.~L. Haslbeck and T.~Nipkow.
+\newblock Verified analysis of list update algorithms.
+\newblock In \emph{Proceedings of the 36th IARCS Annual Conference on Foundations of Software Technology and Theoretical Computer Science (FSTTCS)}, volume 65 of \emph{LIPIcs}, pages 49:1--49:15, 2016.
+
+\bibitem{NipkowBrinkop2019}
+T.~Nipkow and H.~Brinkop.
+\newblock Amortized complexity verified.
+\newblock \emph{Journal of Automated Reasoning}, 62(3):367--391, 2019.
+
 \bibitem{SadehKaplan2023}
 Y.~Sadeh and H.~Kaplan.
 \newblock Dynamic binary search trees: Improved lower bounds for the Greedy-Future algorithm.
-\newblock \emph{arXiv:2301.03084}, 2023.
+\newblock In \emph{Proceedings of the 40th International Symposium on Theoretical Aspects of Computer Science (STACS)}, volume 254 of \emph{LIPIcs}, pages 53:1--53:21, 2023.
+
+\bibitem{CSLib2026}
+C.~W. Barrett, S.~Chaudhuri, F.~Montesi, J.~Grundy, P.~Kohli, L.~de~Moura, A.~Rademaker, and S.~Yingchareonthawornchai.
+\newblock {CSLib}: The {Lean} Computer Science Library.
+\newblock \emph{arXiv:2602.04846}, 2026.
 
 \bibitem{GuoPettie2026}
 Y.~Guo, S.~Pettie, D.~Skora, and C.~Wan.

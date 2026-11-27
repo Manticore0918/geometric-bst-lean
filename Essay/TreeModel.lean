@@ -297,6 +297,13 @@ theorem root_mem_of_isUpwardClosed {l r : BST} {k : ℕ} {U : Finset ℕ}
   have hx_keys : x ∈ (BST.node l k r).keys := hsub hxU
   exact hup k (by simp [keys]) x (by simpa [subtreeKeys, keys] using hx_keys) hxU
 
+/-- If `U` is upward-closed in `t`, `a ∈ U`, and `b ∈ t.keys \ U`, then `a` cannot lie in
+`t.subtreeKeys b`. -/
+theorem not_mem_subtreeKeys_of_upwardClosed {t : BST} {U : Finset ℕ} {a b : ℕ}
+    (hup : t.IsUpwardClosed U) (hb_keys : b ∈ t.keys) (haU : a ∈ U) (hb_notU : b ∉ U) :
+    a ∉ t.subtreeKeys b :=
+  fun ha_sub => hb_notU (hup b hb_keys a ha_sub haU)
+
 end BST
 
 /-! ### Dynamic BST Executions and Demaine et al.'s Soundness Theorem -/
@@ -388,12 +395,9 @@ private theorem bstTrace_satisfies_ordered {m : ℕ} {K : Finset ℕ}
     · intro heq; simp only [Prod.mk.injEq] at heq; omega
     · unfold InClosedBox; dsimp only; omega
   -- In Ts t₁, a cannot lie in b's subtree (else b ∈ Us t₁ by upward closure!)
-  have ha_not_sub1 : a ∉ (Ts t₁).subtreeKeys b := by
-    intro ha_sub
-    have hkeys1 : (Ts t₁).keys = K := (hexec.trees_valid t₁ (by omega)).2
-    have hb_U1 : b ∈ Us t₁ :=
-      (hexec.touched_upward t₁ ht₁_m).2 b (hkeys1 ▸ hbK) a ha_sub ha_U1
-    exact hb_untouched t₁ le_rfl ht_lt hb_U1
+  have ha_not_sub1 : a ∉ (Ts t₁).subtreeKeys b :=
+    BST.not_mem_subtreeKeys_of_upwardClosed (hexec.touched_upward t₁ ht₁_m).2
+      ((hexec.trees_valid t₁ (by omega)).2 ▸ hbK) ha_U1 (hb_untouched t₁ le_rfl ht_lt)
   -- Transport non-descendance from t₁ to t₂
   have hsub_eq : (Ts t₂).subtreeKeys b = (Ts t₁).subtreeKeys b :=
     untouched_subtree_invariant hexec hbK t₂ (by omega) (by omega) hb_untouched

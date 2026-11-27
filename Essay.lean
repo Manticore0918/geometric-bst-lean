@@ -1,6 +1,5 @@
 module
 
-public import Essay.Basic
 public import Essay.ArboralBasic
 public import Essay.LowerBounds
 public import Essay.CoordinateCollapse
